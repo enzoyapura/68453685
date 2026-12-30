@@ -399,7 +399,17 @@ document.getElementById('btn_add').addEventListener('click', () => {
   saveDraws(draws);
   document.getElementById('inp_nums').value = '';
   document.getElementById('msg').textContent = `Agregado ${d} (${parsed.length} núm.) y guardado.`;
-  document.querySelectorAll('.tab-btn').forEach(btn => {
+  recalculate();
+});
+
+document.getElementById('btn_reset').addEventListener('click', () => {
+  localStorage.removeItem(STORAGE_KEY);
+  draws = BASE.map(r => [r[0], r[2].slice()]);
+  document.getElementById('msg').textContent = 'Restaurado a la base del 2026-12-20.';
+  recalculate();
+});
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
@@ -411,21 +421,13 @@ document.getElementById('btn_add').addEventListener('click', () => {
 document.getElementById('btn_filter_target').addEventListener('click', () => {
   highlightTarget = true;
   recalculate();
+  document.getElementById('msg').textContent = 'Marcado objetivo 4, 20, 23, 36, 38, 40 en la lista.';
 });
 
 document.getElementById('btn_clear_target').addEventListener('click', () => {
   highlightTarget = false;
   recalculate();
-});
-
-recalculate();
-});
-
-document.getElementById('btn_reset').addEventListener('click', () => {
-  localStorage.removeItem(STORAGE_KEY);
-  draws = BASE.map(r => [r[0], r[2].slice()]);
-  document.getElementById('msg').textContent = 'Restaurado a la base del 2026-12-20.';
-  recalculate();
+  document.getElementById('msg').textContent = 'Marca quitada.';
 });
 
 if ('serviceWorker' in navigator) {
