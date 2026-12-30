@@ -31,6 +31,15 @@
   .msg { margin-top: 8px; font-size: 0.82rem; color: var(--warn); min-height: 18px; }
   .meta { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
   .hist-box { max-height: 220px; overflow-y: auto; font-size: 0.8rem; margin-top: 8px; }
+  .consensus-card { margin-bottom: 14px; }
+  .consensus-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .consensus-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .c-badge { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 10px; font-weight: 800; font-size: 0.92rem; border: 1px solid var(--border); background: #0b1120; }
+  .c-badge.c4 { border-color: #22c55e; color: #86efac; background: rgba(34,197,94,0.12); }
+  .c-badge.c3 { border-color: #38bdf8; color: #7dd3fc; background: rgba(56,189,248,0.12); }
+  .c-badge.c2 { border-color: #f59e0b; color: #fcd34d; background: rgba(245,158,11,0.12); }
+  .c-cnt { font-size: 0.74rem; padding: 2px 6px; border-radius: 999px; background: rgba(255,255,255,0.08); }
+  .c-empty { color: var(--muted); font-size: 0.85rem; }
   .hist-item { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--border); gap: 8px; }
 </style>
 </head>
@@ -60,6 +69,14 @@
       <div class="pills" id="p_s4"></div>
       <div class="meta">000 - 00 · ladera ascendente</div>
     </div>
+  </div>
+
+  <div class="card consensus-card">
+    <div class="consensus-hdr">
+      <strong style="color: var(--warn); font-size: 0.92rem;">Repetidos entre las 4 estrategias</strong>
+      <span class="meta" style="margin:0;">2/4 ámbar · 3/4 celeste · 4/4 verde</span>
+    </div>
+    <div class="consensus-grid" id="consensus_box"></div>
   </div>
 
   <div class="card">
@@ -206,6 +223,31 @@ function renderPills(elId, nums) {
 
 let draws = loadDraws();
 
+function renderConsensus(lists) {
+  const counts = new Map();
+  const names = ['E1', 'E2', 'E3', 'E4'];
+  lists.forEach((arr, idx) => {
+    for (const n of arr) {
+      if (!counts.has(n)) counts.set(n, []);
+      counts.get(n).push(names[idx]);
+    }
+  });
+  const repeated = [...counts.entries()]
+    .filter(([, who]) => who.length >= 2)
+    .sort((a, b) => (b[1].length - a[1].length) || (a[0] - b[0]));
+
+  const box = document.getElementById('consensus_box');
+  if (!repeated.length) {
+    box.innerHTML = '<div class="c-empty">Sin números repetidos entre las 4 estrategias en este corte.</div>';
+    return;
+  }
+  box.innerHTML = repeated.map(([n, who]) => {
+    const k = who.length;
+    const cls = k === 4 ? 'c4' : (k === 3 ? 'c3' : 'c2');
+    return `<div class="c-badge ${cls}"><span>${String(n).padStart(2, '0')}</span><span class="c-cnt">${k}/4 · ${who.join(',')}</span></div>`;
+  }).join('');
+}
+
 function recalculate() {
   const T = draws.length;
   const mat = Array.from({ length: K }, () => new Float64Array(T));
@@ -225,10 +267,15 @@ function recalculate() {
   const nLad = norm01(lNeg3);
   for (let i = 0; i < K; i++) s1[i] = 0.70 * nPh[i] + 0.30 * nLad[i];
 
-  renderPills('p_s1', top6FromScore(s1));
-  renderPills('p_s2', top6FromScore(gPh2));
-  renderPills('p_s3', top6FromScore(gNeg3));
-  renderPills('p_s4', top6FromScore(lNeg3));
+  const t1 = top6FromScore(s1);
+  const t2 = top6FromScore(gPh2);
+  const t3 = top6FromScore(gNeg3);
+  const t4 = top6FromScore(lNeg3);
+  renderPills('p_s1', t1);
+  renderPills('p_s2', t2);
+  renderPills('p_s3', t3);
+  renderPills('p_s4', t4);
+  renderConsensus([t1, t2, t3, t4]);
 
   document.getElementById('status_bar').textContent =
     `Sorteos cargados: ${T} · Último: ${draws[T - 1][0]} · Cálculo 100% causal (sin futuro)`;
