@@ -40,6 +40,17 @@
   .c-badge.c2 { border-color: #f59e0b; color: #fcd34d; background: rgba(245,158,11,0.12); }
   .c-cnt { font-size: 0.74rem; padding: 2px 6px; border-radius: 999px; background: rgba(255,255,255,0.08); }
   .c-empty { color: var(--muted); font-size: 0.85rem; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tab-btn { background: #1f2937; color: var(--text); border: 1px solid #374151; border-radius: 9px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+  .tab-btn.active { background: var(--accent); color: #06253a; border-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .union-box { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+  .combo-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; margin-top: 10px; }
+  .combo-item { background: #0b1120; border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; font-size: 0.85rem; }
+  .combo-item.best { border-color: var(--ok); }
+  .combo-top { display: flex; justify-content: space-between; font-weight: 800; color: #86efac; margin-bottom: 3px; }
+  .combo-sub { color: var(--muted); font-size: 0.76rem; }
   .hist-item { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--border); gap: 8px; }
 </style>
 </head>
@@ -48,6 +59,12 @@
   <h1>M1 · 4 Estrategias (Corte base 2026-12-20)</h1>
   <div class="sub" id="status_bar">Cargando historial...</div>
 
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tab_pron">Pronósticos & Consenso</button>
+    <button class="tab-btn" data-tab="tab_comb">Combinaciones E3 + E4</button>
+  </div>
+
+  <div class="tab-panel active" id="tab_pron">
   <div class="grid4">
     <div class="card">
       <div class="strat-title">1) 70/30 Ph+2 + NegCap3 Ladera</div>
@@ -77,6 +94,23 @@
       <span class="meta" style="margin:0;">2/4 ámbar · 3/4 celeste · 4/4 verde</span>
     </div>
     <div class="consensus-grid" id="consensus_box"></div>
+  </div>
+  </div>
+
+  <div class="tab-panel" id="tab_comb">
+    <div class="card" style="margin-bottom:14px;">
+      <div class="consensus-hdr">
+        <strong style="color: var(--accent); font-size: 0.95rem;">Unión E3 ∪ E4 (12 números) y cruces 3 de E4 + 3 de E3</strong>
+        <span class="meta" style="margin:0;" id="comb_stats">400 combinaciones 3+3 ordenadas por score causal</span>
+      </div>
+      <div class="meta" style="margin-top:0;">Unión actual:</div>
+      <div class="union-box" id="union_pills"></div>
+      <div class="form-row" style="margin-top:4px;">
+        <button class="secondary" id="btn_filter_target">Marcar objetivo 4,20,23,36,38,40</button>
+        <button class="secondary" id="btn_clear_target">Quitar marca</button>
+      </div>
+      <div class="combo-list" id="combo_list"></div>
+    </div>
   </div>
 
   <div class="card">
@@ -248,6 +282,67 @@ function renderConsensus(lists) {
   }).join('');
 }
 
+let highlightTarget = false;
+
+function combosK(arr, k) {
+  const res = [];
+  function backtrack(start, acc) {
+    if (acc.length === k) { res.push(acc.slice()); return; }
+    for (let i = start; i <= arr.length - (k - acc.length); i++) {
+      acc.push(arr[i]);
+      backtrack(i + 1, acc);
+      acc.pop();
+    }
+  }
+  backtrack(0, []);
+  return res;
+}
+
+function renderCombinations(t3, t4, gNeg3, lNeg3) {
+  const union = [...new Set([...t4, ...t3])].sort((a, b) => a - b);
+  document.getElementById('union_pills').innerHTML = union
+    .map(n => `<div class="pill">${String(n).padStart(2, '0')}</div>`).join('');
+
+  const c4 = combosK(t4, 3);
+  const c3 = combosK(t3, 3);
+  const targetSet = new Set([4, 20, 23, 36, 38, 40]);
+  const rows = [];
+
+  for (const a of c4) {
+    for (const b of c3) {
+      const merged = [...a, ...b].sort((x, y) => x - y);
+      const score =
+        a.reduce((acc, n) => acc + lNeg3[n], 0) +
+        b.reduce((acc, n) => acc + gNeg3[n], 0);
+      const isTarget = merged.length === 6 && merged.every(n => targetSet.has(n));
+      rows.push({ a, b, merged, score, isTarget });
+    }
+  }
+  rows.sort((x, y) => y.score - x.score);
+
+  const topRows = rows.slice(0, 16);
+  const targetRow = rows.find(r => r.isTarget);
+  const listEl = document.getElementById('combo_list');
+  const displayRows = (highlightTarget && targetRow)
+    ? [targetRow, ...topRows.filter(r => !r.isTarget).slice(0, 15)]
+    : topRows;
+
+  listEl.innerHTML = displayRows.map((r, idx) => {
+    const cls = (highlightTarget && r.isTarget) ? 'combo-item best' : 'combo-item';
+    const tag = r.isTarget ? ' · MATCH 23/12' : '';
+    return `<div class="${cls}">
+      <div class="combo-top">
+        <span>#${idx + 1} · ${r.merged.map(n => String(n).padStart(2,'0')).join(' - ')}</span>
+        <span>${r.score.toFixed(3)}</span>
+      </div>
+      <div class="combo-sub">E4: ${r.a.map(n => String(n).padStart(2,'0')).join(', ')} · E3: ${r.b.map(n => String(n).padStart(2,'0')).join(', ')}${tag}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('comb_stats').textContent =
+    `${rows.length} cruces 3+3 · Unión: ${union.length} núm.` + (targetRow ? ' · 4,20,23,36,38,40 existe en E3∪E4' : '');
+}
+
 function recalculate() {
   const T = draws.length;
   const mat = Array.from({ length: K }, () => new Float64Array(T));
@@ -276,6 +371,7 @@ function recalculate() {
   renderPills('p_s3', t3);
   renderPills('p_s4', t4);
   renderConsensus([t1, t2, t3, t4]);
+  renderCombinations(t3, t4, gNeg3, lNeg3);
 
   document.getElementById('status_bar').textContent =
     `Sorteos cargados: ${T} · Último: ${draws[T - 1][0]} · Cálculo 100% causal (sin futuro)`;
@@ -303,7 +399,26 @@ document.getElementById('btn_add').addEventListener('click', () => {
   saveDraws(draws);
   document.getElementById('inp_nums').value = '';
   document.getElementById('msg').textContent = `Agregado ${d} (${parsed.length} núm.) y guardado.`;
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+document.getElementById('btn_filter_target').addEventListener('click', () => {
+  highlightTarget = true;
   recalculate();
+});
+
+document.getElementById('btn_clear_target').addEventListener('click', () => {
+  highlightTarget = false;
+  recalculate();
+});
+
+recalculate();
 });
 
 document.getElementById('btn_reset').addEventListener('click', () => {
